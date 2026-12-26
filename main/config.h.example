@@ -31,3 +31,6 @@
 
 // UDP port for direct Tailscale connections. Pass it through your router with its source port unchanged.
 #define TS_PORT 41641
+
+// 1 serves the web page over Tailscale and the camera's own access point only, 0 also on the local network.
+#define TS_ONLY 0

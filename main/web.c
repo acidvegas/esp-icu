@@ -17,6 +17,7 @@
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -939,6 +940,28 @@ static esp_err_t tailscale_post(httpd_req_t *r) {
     return tailscale_get(r);
 }
 
+// With TS_ONLY, drops connections that come from neither Tailscale (100.64.0.0/10) nor our own access point.
+// The source address decides, not the one connected to: lwIP accepts packets for any of its addresses on any interface.
+static esp_err_t on_open(httpd_handle_t srv, int fd) {
+    struct sockaddr_storage a;
+    socklen_t               len = sizeof(a);
+    if (!TS_ONLY)
+        return ESP_OK;
+    if (getpeername(fd, (struct sockaddr *)&a, &len))
+        return ESP_FAIL;
+    struct sockaddr_in6 *a6 = (struct sockaddr_in6 *)&a;
+    if (a.ss_family == AF_INET6 && !IN6_IS_ADDR_V4MAPPED(&a6->sin6_addr))
+        return ESP_FAIL;
+    uint32_t ip = a.ss_family == AF_INET6 ? a6->sin6_addr.un.u32_addr[3] : ((struct sockaddr_in *)&a)->sin_addr.s_addr;
+    if ((ntohl(ip) & 0xFFC00000) == 0x64400000)
+        return ESP_OK;
+    esp_netif_t        *ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+    esp_netif_ip_info_t i;
+    if (esp_netif_is_netif_up(ap) && esp_netif_get_ip_info(ap, &i) == ESP_OK && !((ip ^ i.ip.addr) & i.netmask.addr))
+        return ESP_OK;
+    return ESP_FAIL;
+}
+
 esp_err_t web_start(void) {
     char   creds[96];
     size_t olen;
@@ -951,6 +974,7 @@ esp_err_t web_start(void) {
     c.max_uri_handlers = 24;
     c.max_open_sockets = 12;
     c.lru_purge_enable = true;
+    c.open_fn          = on_open;
     c.stack_size       = 8192;
     c.core_id          = 0;
     job_q = xQueueCreate(MAX_JOBS, sizeof(job_t *));

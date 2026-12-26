@@ -65,6 +65,7 @@ Wi-Fi credentials, the web login and the ntfy token live in `main/config.h`, whi
 | `AP_PASS`    | Its password, 8 to 63 characters                              |
 | `TS_KEY`     | Tailscale auth key, see [Tailscale](#tailscale)               |
 | `TS_PORT`    | UDP port for direct Tailscale connections                     |
+| `TS_ONLY`    | 1 refuses web connections from the local network              |
 | `NTFY_URL`   | ntfy server                                                   |
 | `NTFY_TOPIC` | Topic to publish to                                           |
 | `NTFY_TOKEN` | Access token with write access to the topic, empty to disable |
