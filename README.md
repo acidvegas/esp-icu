@@ -20,6 +20,7 @@ ESP-ICU *("I see you")* is tiny home security camera firmware for the Seeed XIAO
 - HTTP basic auth on every page and API call
 - Up to 10 saved Wi-Fi networks, joined strongest first, managed from the web page
 - Access point mode on the BOOT button for setup without a network
+- Optional Tailscale connection to reach the camera from anywhere on your tailnet
 
 ## Hardware
 
@@ -27,7 +28,7 @@ ESP-ICU *("I see you")* is tiny home security camera firmware for the Seeed XIAO
 |---------------------------|-------------------------------------------------------------|
 | Seeed XIAO ESP32-S3 Sense | ESP32-S3R8, 8MB octal PSRAM, 8MB flash                      |
 | Camera                    | OV3660 or OV2640 on the Sense expansion board               |
-| microSD card              | FAT32, any size the card slot takes *(tested with 32GB)*    |
+| microSD card              | FAT32 *(not exFAT)*, any size *(tested with 32GB)*          |
 | Antenna                   | The U.FL antenna must be attached or Wi-Fi will not connect |
 
 The Wi-Fi network must be 2.4 GHz. Hidden SSIDs work.
@@ -43,7 +44,7 @@ idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 ```
 
-The camera, JPEG decoder and mDNS components are pulled in by the IDF component manager on the first build.
+The camera, JPEG decoder, mDNS and Tailscale components are pulled in by the IDF component manager on the first build.
 
 Once it connects, the serial log prints the address. Open `http://espicu.local/` or the IP directly.
 
@@ -62,9 +63,13 @@ Wi-Fi credentials, the web login and the ntfy token live in `main/config.h`, whi
 | `HOSTNAME`   | mDNS name *(`espicu` gives `espicu.local`)*                   |
 | `AP_SSID`    | Name of the access point the BOOT button turns on             |
 | `AP_PASS`    | Its password, 8 to 63 characters                              |
+| `TS_KEY`     | Tailscale auth key, see [Tailscale](#tailscale)               |
+| `TS_PORT`    | UDP port for direct Tailscale connections                     |
 | `NTFY_URL`   | ntfy server                                                   |
 | `NTFY_TOPIC` | Topic to publish to                                           |
 | `NTFY_TOKEN` | Access token with write access to the topic, empty to disable |
+| `NTFY_NAME`  | Name on the server's certificate if `NTFY_URL` is an IP       |
+| `NTFY_CLICK` | Page a tapped notification opens                              |
 
 Everything else is set from the Settings panel in the web page and saved to flash:
 
@@ -103,6 +108,12 @@ The Wi-Fi button in the web page shows the connection, lists the saved networks 
 
 BOOT is reachable through the flexure on the case lid. Holding it while the board resets or powers up enters download mode instead.
 
+## Tailscale
+
+The camera can join a tailnet through [MicroLink](https://github.com/CamM2325/microlink), an unofficial Tailscale client for the ESP32. Set an auth key as `TS_KEY` in `main/config.h` to join on first boot, or paste one in the Tailscale section of the Wi-Fi dialog and press Join; the dialog shows the state and the `100.x.y.z` address to open. The key is used once to join and then erased from the saved settings, though a `TS_KEY` stays in the firmware image. Turn off disconnects it, and joining again needs a new key.
+
+If your tailnet uses custom access rules, allow TCP port 80 to the camera, or it drops every connection. When no direct connection is possible, traffic goes through a relay: set `CONFIG_ML_DERP_REGION` *(MicroLink V2 Configuration in `idf.py menuconfig`)* to the [region](https://login.tailscale.com/derpmap/default) nearest the camera, since the default is Dallas.
+
 ## Storage
 
 Clips are MJPEG AVI files, with a PCM audio track when audio is on, that play in VLC and most desktop players. Snapshots are plain JPEGs:
@@ -122,6 +133,8 @@ The retention and low space cleanups cover both. Files saved before the clock sy
 When motion starts and "Notify on motion" is on, the camera sends one push to `NTFY_URL/NTFY_TOPIC` with the current frame attached as a JPEG. Tapping the notification opens the web page. Only the start of a motion event triggers a push, and never more often than the cooldown.
 
 The ntfy server needs attachments enabled *(`attachment-cache-dir` in its `server.yml`)* for the picture to come through.
+
+The camera can't look up Tailscale names. To use an ntfy server on your tailnet, put its Tailscale IP in `NTFY_URL` and its full name in `NTFY_NAME`.
 
 ## HTTP API
 
@@ -151,6 +164,8 @@ All endpoints need basic auth. Endpoints that change state also need an `X-Req` 
 | POST   | `/api/wifi/join`            | Join `ssid` with `pass`, saved once joined   |
 | POST   | `/api/wifi/add`             | Save `ssid` and `pass` without joining       |
 | POST   | `/api/wifi/forget`          | Remove `ssid` from the saved list            |
+| GET    | `/api/tailscale`            | Tailscale state and address                  |
+| POST   | `/api/tailscale`            | Join with auth `key`, empty to turn off      |
 
 Up to 4 streams and downloads can run at once.
 

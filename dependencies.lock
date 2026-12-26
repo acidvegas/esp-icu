@@ -1,4 +1,20 @@
 dependencies:
+  camm2325/microlink:
+    component_hash: 628b65dd004a129ff374814341acd936c0ae5df9322a7433e8ae4d5c437029da
+    dependencies:
+    - name: espressif/cjson
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: idf_version >=6.0
+      version: ^1.7.19
+    - name: idf
+      require: private
+      version: '>=5.3'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 2.3.0
   espressif/esp32-camera:
     component_hash: d1770097ec47996a9aba49b8d99672863c9855ea2d47e91fe31e11e58e8c7813
     dependencies:
@@ -36,12 +52,13 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 5.5.3
+    version: 5.5.6
 direct_dependencies:
+- camm2325/microlink
 - espressif/esp32-camera
 - espressif/esp_jpeg
 - espressif/mdns
 - idf
-manifest_hash: 35a738a165dfcd548e46d68d70453da1750950a69a4e0580046be4a0c6f8fc2f
+manifest_hash: 988249465a951c16c67fb18d0cdd578d89c91ce281c5ec556a5db0e3f979a0ca
 target: esp32s3
 version: 2.0.0

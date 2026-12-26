@@ -35,6 +35,7 @@ static void push(frame_t *f) {
         .url               = NTFY_URL "/" NTFY_TOPIC,
         .method            = HTTP_METHOD_PUT,
         .crt_bundle_attach = esp_crt_bundle_attach,
+        .common_name       = NTFY_NAME[0] ? NTFY_NAME : NULL,
         .user_agent        = UA,
         .timeout_ms        = 10000,
     };
@@ -45,7 +46,7 @@ static void push(frame_t *f) {
     esp_http_client_set_header(h, "Filename", name);
     esp_http_client_set_header(h, "Tags", "rotating_light");
     esp_http_client_set_header(h, "Priority", "4");
-    esp_http_client_set_header(h, "Click", "http://" HOSTNAME ".local/");
+    esp_http_client_set_header(h, "Click", NTFY_CLICK);
     esp_http_client_set_post_field(h, (const char *)f->buf, f->len);
     esp_err_t err    = esp_http_client_perform(h);
     int       status = esp_http_client_get_status_code(h);

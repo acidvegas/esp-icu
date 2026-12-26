@@ -45,6 +45,7 @@ void app_main(void) {
     audio_start();
     motion_start();
     wifi_start();
+    tailscale_start();
     web_start();
     notify_start();
 

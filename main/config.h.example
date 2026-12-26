@@ -19,3 +19,15 @@
 #define NTFY_URL   "https://ntfy.example.com"
 #define NTFY_TOPIC "your-topic"
 #define NTFY_TOKEN ""
+
+// Name on the ntfy server certificate, only needed when NTFY_URL is an IP address.
+#define NTFY_NAME ""
+
+// Page a tapped notification opens.
+#define NTFY_CLICK "http://espicu.local/"
+
+// Tailscale auth key, used once to join on first boot. Leave empty to set one in the web page instead.
+#define TS_KEY ""
+
+// UDP port for direct Tailscale connections. Pass it through your router with its source port unchanged.
+#define TS_PORT 41641

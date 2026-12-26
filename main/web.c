@@ -917,6 +917,28 @@ static esp_err_t wifi_forget_post(httpd_req_t *r) {
     return wifi_send(r, wifi_json, 4096);
 }
 
+static esp_err_t tailscale_get(httpd_req_t *r) {
+    if (!authorized(r))
+        return ESP_OK;
+    char s[128];
+    tailscale_json(s);
+    return send_json(r, s);
+}
+
+// Joins the tailnet with an auth key, or leaves Tailscale off when it is empty.
+static esp_err_t tailscale_post(httpd_req_t *r) {
+    char body[256], key[TS_KEY_MAX];
+    if (!mutating(r) || !read_body(r, body, sizeof(body)))
+        return ESP_OK;
+    if (httpd_query_key_value(body, "key", key, sizeof(key)) != ESP_OK)
+        key[0] = 0;
+    urldecode(key);
+    if (key[0] && strncmp(key, "tskey-", 6))
+        return fail(r, "400 Bad Request", "auth keys start with tskey-");
+    tailscale_set_key(key);
+    return tailscale_get(r);
+}
+
 esp_err_t web_start(void) {
     char   creds[96];
     size_t olen;
@@ -963,6 +985,8 @@ esp_err_t web_start(void) {
         {.uri = "/api/wifi/join", .method = HTTP_POST, .handler = wifi_join_post},
         {.uri = "/api/wifi/add", .method = HTTP_POST, .handler = wifi_add_post},
         {.uri = "/api/wifi/forget", .method = HTTP_POST, .handler = wifi_forget_post},
+        {.uri = "/api/tailscale", .method = HTTP_GET, .handler = tailscale_get},
+        {.uri = "/api/tailscale", .method = HTTP_POST, .handler = tailscale_post},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++)
         httpd_register_uri_handler(srv, &uris[i]);

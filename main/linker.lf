@@ -1,0 +1,5 @@
+# MicroLink's 12 KB probe table goes in PSRAM; internal RAM is needed for task stacks.
+[mapping:microlink_psram]
+archive: libcamm2325__microlink.a
+entries:
+    ml_wg_mgr:pending_probes (extram_bss)

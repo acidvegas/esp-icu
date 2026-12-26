@@ -50,7 +50,7 @@ main{max-width:1040px;margin:0 auto;padding:16px;display:grid;gap:14px}
 .rot{position:absolute;left:50%;top:50%}
 .rot img,.rot canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ov{pointer-events:none}
-#ov.edit{pointer-events:auto;cursor:crosshair}
+#ov.edit{pointer-events:auto;cursor:crosshair;touch-action:none}
 
 /* Buttons */
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -131,7 +131,7 @@ dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(2px)}
 	.rec-grid{grid-template-columns:1fr}
 	.days{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto}
 	.chips{order:3;width:100%;margin-left:0}
-	.field input:not(.sw),.field select{width:130px}
+	.field input:not(.sw),.field select{width:130px;font-size:16px} /* iOS zooms in on anything smaller */
 	.field input[type=range]{width:110px}
 	.clip .act{margin-left:0}
 }
@@ -276,6 +276,12 @@ dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(2px)}
 			<label class="field"><span>Name<small>Type it for a hidden network</small></span><input id="wssid" maxlength="32" autocomplete="off"></label>
 			<label class="field"><span>Password<small>Empty for an open network</small></span><input id="wpass" type="password" maxlength="64" autocomplete="off"></label>
 			<div class="row"><span id="werr" class="muted small"></span><span class="spacer"></span><button class="btn" id="wadd">Save only</button><button class="btn primary" id="wjoin">Connect</button></div>
+		</div>
+		<div class="sec">
+			<h3>Tailscale</h3>
+			<div id="tstat" class="small" style="margin-bottom:8px"></div>
+			<label class="field"><span>Auth key<small>Used once to join, then erased</small></span><input id="tkey" type="password" maxlength="127" autocomplete="off"></label>
+			<div class="row"><span id="terr" class="muted small"></span><span class="spacer"></span><button class="btn" id="toff">Turn off</button><button class="btn primary" id="tjoin">Join</button></div>
 		</div>
 	</div>
 </dialog>
@@ -598,7 +604,7 @@ function wshow(w) {
 const wpoll = () => api('/api/wifi').then(wshow).catch(() => {
 	$('#wstat').textContent = 'Lost contact with the camera. If it joined another network, open http://espicu.local/ from that network.';
 });
-$('#wbtn').onclick = () => { $('#werr').textContent = ''; wpoll(); wdlg.showModal(); wtimer = setInterval(wpoll, 2000); };
+$('#wbtn').onclick = () => { $('#werr').textContent = ''; wpoll(); tpoll(); wdlg.showModal(); wtimer = setInterval(() => { wpoll(); tpoll(); }, 2000); };
 wdlg.onclose = () => clearInterval(wtimer);
 wdlg.onclick = e => { if (e.target === wdlg || e.target.closest('[data-close]')) wdlg.close(); };
 const wjoin = (ssid, pass) => api('/api/wifi/join', form2({ssid, pass})).then(wpoll).catch(err => { $('#werr').textContent = err.message; });
@@ -633,6 +639,13 @@ $('#wadd').onclick = () => {
 	$('#werr').textContent = '';
 	api('/api/wifi/add', form2({ssid: $('#wssid').value, pass: $('#wpass').value})).then(w => { wshow(w); $('#werr').textContent = 'Saved'; }).catch(err => { $('#werr').textContent = err.message; });
 };
+
+// Tailscale section of the Wi-Fi dialog
+const tshow = t => { $('#tstat').textContent = `Tailscale: ${t.state}${t.ip ? ` (${t.ip})` : ''}`; };
+const tpoll = () => api('/api/tailscale').then(tshow).catch(() => {});
+const tset = key => { $('#terr').textContent = ''; api('/api/tailscale', form2({key})).then(t => { tshow(t); $('#tkey').value = ''; }).catch(err => { $('#terr').textContent = err.message; }); };
+$('#tjoin').onclick = () => { const k = $('#tkey').value.trim(); if (k) tset(k); };
+$('#toff').onclick = () => { if (confirm('Turn Tailscale off?')) tset(''); };
 
 api('/api/settings').then(s => { S = s; fill(); });
 showTab('live');

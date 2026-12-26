@@ -121,3 +121,8 @@ void      wifi_join(const char *ssid, const char *pass); // empty pass uses the 
 void      wifi_add(const char *ssid, const char *pass);
 void      wifi_forget(const char *ssid);
 void      notify_start(void);
+
+#define TS_KEY_MAX 128
+void      tailscale_start(void);
+void      tailscale_set_key(const char *k); // empty turns Tailscale off
+void      tailscale_json(char *s);          // needs 128 bytes
